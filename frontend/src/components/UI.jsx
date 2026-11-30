@@ -1,11 +1,11 @@
-import { X } from 'lucide-react';
+import { Search, X } from 'lucide-react';
 
 export function Button({ children, variant = 'primary', className = '', ...props }) {
   return <button className={`button button-${variant} ${className}`} {...props}>{children}</button>;
 }
 
-export function PageHeader({ eyebrow, title, description, action }) {
-  return <div className="page-header"><div><p className="eyebrow">{eyebrow}</p><h1>{title}</h1>{description && <p className="page-description">{description}</p>}</div>{action && <div className="page-header-action">{action}</div>}</div>;
+export function PageHeader({ title, description, action }) {
+  return <div className="page-header"><div><h1>{title}</h1>{description && <p className="page-description">{description}</p>}</div>{action && <div className="page-header-action">{action}</div>}</div>;
 }
 
 export function MetricCard({ label, value, note, icon: Icon, tone = 'sage' }) {
@@ -28,14 +28,23 @@ export function Modal({ title, children, onClose, wide = false }) {
   </div>;
 }
 
+function readableLabel(value) {
+  if (typeof value !== 'string') return value;
+  const small = new Set(['a', 'an', 'the', 'of', 'and', 'or', 'to', 'for', 'vs']);
+  return value.toLowerCase().split(/(\s+)/).map((part, index) => {
+    if (!/[a-z]/.test(part) || (index > 0 && small.has(part))) return part;
+    return part.charAt(0).toUpperCase() + part.slice(1);
+  }).join('');
+}
+
 export function DataTable({ columns, rows, empty = 'No records to show.' }) {
   if (!rows.length) return <div className="empty-state">{empty}</div>;
-  return <div className="table-scroll"><table><thead><tr>{columns.map((column) => <th key={column.key}>{column.label}</th>)}</tr></thead><tbody>
+  return <div className="table-scroll"><table><thead><tr>{columns.map((column) => <th key={column.key}>{readableLabel(column.label)}</th>)}</tr></thead><tbody>
     {rows.map((row, index) => <tr key={row.id || row.ref || row.name || index}>{columns.map((column) => <td key={column.key}>{column.render ? column.render(row) : row[column.key]}</td>)}</tr>)}
   </tbody></table></div>;
 }
 
 export function SearchBox({ value, onChange, placeholder = 'Search...' }) {
-  return <label className="search-box"><span>⌕</span><input value={value} onChange={(event) => onChange(event.target.value)} placeholder={placeholder} /></label>;
+  return <label className="search-box"><Search size={16} aria-hidden="true" /><input value={value} onChange={(event) => onChange(event.target.value)} placeholder={placeholder} /></label>;
 }
 

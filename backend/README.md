@@ -2,7 +2,9 @@
 
 Backend APIs for the Groomix customer loyalty system. This project uses Django
 5.2, Django REST Framework, JWT authentication, and PostgreSQL. SQLite remains
-available as an explicit local-only option. Frontend integration is deferred.
+available as an explicit local-only option. The React frontend currently
+integrates authentication and security-question account recovery; business
+workspace screens remain demo-backed and are not connected to the business APIs.
 
 ## PostgreSQL 18.6 setup (Windows)
 
@@ -302,8 +304,10 @@ the commands. To run tests on SQLite intentionally, set
 - Payment recording and verification are manual workflows, not payment
   processing. Refunds are recorded as pending manual refunds; no provider
   actually transfers money.
-- There is no frontend integration, email delivery, background scheduler, or
-  production deployment configuration in this phase.
+- Business workspace frontend integration, email delivery, background
+  scheduling, and production deployment configuration are not included in this
+  phase. Authentication and security-question recovery are integrated in the
+  existing React frontend.
 - Loyalty expiry is applied when a wholesaler's balance is queried or points
   are spent, rather than by a scheduled background job.
 - Credit eligibility criteria remain a manual Admin decision; configurable

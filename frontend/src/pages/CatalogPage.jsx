@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ArrowDownUp, Package, Plus, ShoppingBag, SlidersHorizontal } from 'lucide-react';
+import { ArrowDownUp, Package, Plus, ShoppingBag } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useDemo } from '../App.jsx';
 import { Button, PageHeader, SearchBox } from '../components/UI.jsx';
@@ -23,9 +23,9 @@ export default function CatalogPage() {
     setEditing(null);
   };
   return <div className="page-wrap">
-    <PageHeader eyebrow={admin ? 'CATALOGUE MANAGEMENT' : 'GROOMIX WHOLESALE CATALOGUE'} title={admin ? 'Products' : 'Find your next bestseller'} description={admin ? 'Manage your product range, pricing and available stock.' : 'Thoughtfully made essentials, ready for your shelves.'}
+    <PageHeader title="Products" description={admin ? 'Update names, prices, stock, and which products partners can order.' : 'Prices are per box. Pick a category, then add boxes to your cart.'}
       action={admin ? <Button onClick={() => setEditing({ name: '', category: 'Face Care', price: 0, cost: 0, units: 24, stock: 0, sku: `GM-${Date.now().toString().slice(-4)}`, emoji: '🧴', color: 'sage' })}><Plus size={16} /> Add product</Button> : <Link className="button button-secondary" to="/wholesaler/cart"><ShoppingBag size={16} /> View cart</Link>} />
-    <div className="catalog-toolbar"><SearchBox value={query} onChange={setQuery} placeholder="Search products or SKU..." /><div className="filter-control"><SlidersHorizontal size={15} /><select aria-label="Filter by category" value={category} onChange={(e) => setCategory(e.target.value)}>{categories.map((item) => <option key={item}>{item}</option>)}</select></div><div className="filter-control"><ArrowDownUp size={15} /><select aria-label="Sort products" value={sort} onChange={(e) => setSort(e.target.value)}><option value="featured">Featured</option><option value="price-low">Price: low to high</option><option value="price-high">Price: high to low</option></select></div><span className="result-count">{filtered.length} products</span></div>
+    <div className="catalog-toolbar"><SearchBox value={query} onChange={setQuery} placeholder="Search by product name or SKU" /><div className="filter-control"><ArrowDownUp size={15} /><select aria-label="Sort products" value={sort} onChange={(e) => setSort(e.target.value)}><option value="featured">Featured</option><option value="price-low">Price: low to high</option><option value="price-high">Price: high to low</option></select></div><span className="result-count">{filtered.length} products</span></div>
     <div className="category-chips">{categories.map((item) => <button key={item} className={category === item ? 'chip chip-active' : 'chip'} onClick={() => setCategory(item)}>{item}</button>)}</div>
     <div className="product-grid">{filtered.map((product) => <article className="product-card" key={product.id}>
       <div className={`product-art art-${product.color}`}><span className="product-emoji">{product.emoji}</span>{product.tag && <span className="product-tag">{product.tag}</span>}<span className="art-caption">GROOMIX</span></div>

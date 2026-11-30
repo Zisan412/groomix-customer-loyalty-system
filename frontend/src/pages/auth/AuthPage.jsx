@@ -111,9 +111,9 @@ export default function AuthPage({
   };
   return <main className="auth-page">
     <section className="auth-visual"><Link to="/login" className="brand brand-light"><span className="brand-mark"><Leaf size={18} /></span>groomix</Link>
-      <div className="auth-visual-copy"><span className="auth-kicker">GROOMIX WHOLESALE PARTNER</span><h1>Good business.<br />Better care.</h1><p>A simpler way to grow your personal-care business, with rewards that give back.</p>
+      <div className="auth-visual-copy"><span className="auth-kicker">Wholesale partner workspace</span><h1>Orders, credit, and rewards in one place.</h1><p>Run products, partner orders, payments, and loyalty without jumping between screens.</p>
         <div className="visual-stat"><div className="avatar-stack"><span>AW</span><span>DE</span><span>UG</span></div><span>Made for growing businesses</span></div>
-      </div><span className="visual-caption">THOUGHTFULLY MADE. PURPOSEFULLY GROWN.</span>
+      </div><span className="visual-caption">Sample workspace. Payments are not processed.</span>
     </section>
     <section className="auth-form-side"><div className="auth-mobile-brand"><Link to="/login" className="brand"><span className="brand-mark"><Leaf size={18} /></span>groomix</Link></div>
       <div className="auth-form-wrap">
