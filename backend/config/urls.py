@@ -3,7 +3,16 @@ from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 from rest_framework_simplejwt.views import TokenRefreshView
 
-from accounts.views import LoginView, LogoutView, MeView, RegisterView
+from accounts.views import (
+    LoginView,
+    LogoutView,
+    MeView,
+    PasswordResetConfirmView,
+    PasswordResetQuestionView,
+    PasswordResetVerifyView,
+    RegisterView,
+    SecurityQuestionView,
+)
 from catalog.views import CategoryViewSet, ProductViewSet
 from credit.views import CreditEntryViewSet, CreditRequestViewSet, MyCreditFacilityView
 from loyalty.views import LoyaltyAdjustmentView, LoyaltySettingsView, LoyaltyTransactionViewSet, MyLoyaltyView
@@ -30,6 +39,10 @@ urlpatterns = [
     path("api/auth/refresh/", TokenRefreshView.as_view(), name="token_refresh"),
     path("api/auth/logout/", LogoutView.as_view(), name="logout"),
     path("api/auth/me/", MeView.as_view(), name="me"),
+    path("api/auth/security-question/", SecurityQuestionView.as_view(), name="security-question"),
+    path("api/auth/password-reset/question/", PasswordResetQuestionView.as_view(), name="password-reset-question"),
+    path("api/auth/password-reset/verify/", PasswordResetVerifyView.as_view(), name="password-reset-verify"),
+    path("api/auth/password-reset/confirm/", PasswordResetConfirmView.as_view(), name="password-reset-confirm"),
     path("api/credit/me/", MyCreditFacilityView.as_view(), name="my-credit"),
     path("api/loyalty/settings/", LoyaltySettingsView.as_view(), name="loyalty-settings"),
     path("api/loyalty/me/", MyLoyaltyView.as_view(), name="my-loyalty"),

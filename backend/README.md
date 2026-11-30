@@ -1,10 +1,58 @@
 # Groomix Backend
 
-Phase 2 backend APIs for the Groomix customer loyalty system. This project uses
-Django 5.2, Django REST Framework, JWT authentication, and SQLite for local
-development. PostgreSQL and frontend integration are intentionally deferred.
+Backend APIs for the Groomix customer loyalty system. This project uses Django
+5.2, Django REST Framework, JWT authentication, and PostgreSQL. SQLite remains
+available as an explicit local-only option. Frontend integration is deferred.
 
-## Local setup (Windows PowerShell)
+## PostgreSQL 18.6 setup (Windows)
+
+PostgreSQL can host several independent databases on the same server and port.
+For example, `groomix_db`, `inventory_db`, and `another_project_db` are separate
+databases and can belong to different projects.
+
+Check the installed service and client:
+
+```powershell
+Get-Service postgresql-x64-18
+psql --version
+```
+
+Connect as the existing PostgreSQL administrator. `-W` asks for the password
+using PostgreSQL's hidden terminal prompt:
+
+```powershell
+psql -U postgres -d postgres -W
+```
+
+At the `postgres=#` prompt, inspect the server, role, and databases:
+
+```sql
+SELECT version();
+SELECT current_user;
+\l
+```
+
+If `groomix_db` does not appear in `\l`, create it (do not drop or recreate an
+existing database):
+
+```sql
+CREATE DATABASE groomix_db;
+```
+
+Check that the current role can connect and create objects in the target:
+
+```sql
+SELECT has_database_privilege(current_user, 'groomix_db', 'CONNECT') AS can_connect,
+       has_database_privilege(current_user, 'groomix_db', 'CREATE') AS can_create_objects;
+\q
+```
+
+The configured role is the existing `postgres` administrator; this setup does
+not create users or change passwords. If database creation or permissions are
+denied, stop and resolve access with the database administrator rather than
+changing roles or passwords.
+
+## Install and run (Windows PowerShell)
 
 From the repository root:
 
@@ -14,22 +62,43 @@ py -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
 Copy-Item .env.example .env
+$securePassword = Read-Host "PostgreSQL password for postgres" -AsSecureString
+$credential = New-Object System.Management.Automation.PSCredential('postgres', $securePassword)
+$env:DB_PASSWORD = $credential.GetNetworkCredential().Password
+python manage.py check
 python manage.py migrate
-python manage.py createsuperuser
+python manage.py create_factory_admin
 python manage.py runserver
 ```
+
+The password is entered without echo and kept in the current PowerShell
+process's environment for these commands; it is not saved by this procedure.
+Repeat the secure prompt in a new terminal session. Alternatively, you may set
+`DB_PASSWORD` in the ignored local `.env` file. Never put a real password in
+`.env.example` or commit `.env`.
 
 The API is available at `http://127.0.0.1:8000/api/` and Django Admin at
 `http://127.0.0.1:8000/admin/`. Use `Ctrl+C` to stop the server. If PowerShell
 blocks virtual-environment activation, use the Python executable directly:
-`.venv\Scripts\python.exe manage.py runserver`.
+`.venv\Scripts\python.exe manage.py runserver` in the same terminal session
+after setting `DB_PASSWORD`.
 
-Edit `.env` for local settings. It is ignored by Git; `.env.example` contains
-placeholders only. The default database is `backend/db.sqlite3`. Never deploy
-with `DEBUG=True` or the development-only fallback secret key.
+`backend/.env.example` contains PostgreSQL placeholders. Django reads
+`DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, and `DB_PORT` from the process
+environment or `.env`. PostgreSQL is the default backend.
 
-Factory Admins are created through `createsuperuser` or Django Admin, not public
-registration. Public registration always creates a Wholesaler.
+To opt into the existing SQLite file for local-only work, set
+`DATABASE_ENGINE=django.db.backends.sqlite3` and optionally
+`DATABASE_NAME=db.sqlite3` in `.env` (or in the current process environment).
+This does not delete or migrate the existing SQLite file. Never deploy with
+`DEBUG=True` or the development-only fallback secret key.
+
+Create the first Factory Admin from `backend/` with
+`python manage.py create_factory_admin`. The command prompts for email, first and
+last name, and a password entered without echo; it refuses to create another
+Factory Admin if one already exists. Public registration always creates a
+Wholesaler and never accepts a client-selected role. New registrations require a
+security question and answer; the answer is normalized and password-hashed.
 
 ## Authentication
 
@@ -49,9 +118,19 @@ rotated/blacklisted on refresh.
 | POST | `/api/auth/refresh/` | Refresh an access token using `refresh` |
 | POST | `/api/auth/logout/` | Blacklist a refresh token using `refresh` |
 | GET, PATCH, PUT | `/api/auth/me/` | View or update the signed-in user's profile |
+| GET, PUT | `/api/auth/security-question/` | View choices/current question or securely save an answer while signed in |
+| POST | `/api/auth/password-reset/question/` | Start a security-question reset using an email address |
+| POST | `/api/auth/password-reset/verify/` | Verify an answer and receive a short-lived reset token |
+| POST | `/api/auth/password-reset/confirm/` | Set a new password with the reset token |
 
 The profile endpoint does not allow users to change their role or approval
 state. API errors use DRF's standard JSON responses and validation details.
+Configure or update an account's recovery question from its Settings/Profile
+page after signing in. Answers are normalized and password-hashed; reset
+challenges expire after 10 minutes and allow at most five incorrect answers per account per hour.
+Emails without a configured question and unknown emails receive the same
+response. Existing accounts without a question can continue to log in but must
+contact Groomix support to regain access if they cannot sign in.
 List endpoints are paginated (20 items by default); supported search and
 ordering fields are described below where relevant.
 
@@ -177,8 +256,8 @@ earned points.
 
 ## Main business workflows
 
-1. A wholesaler registers and logs in. A Factory Admin account is provisioned
-   through Django's superuser/admin tools.
+1. A wholesaler registers and logs in. The first Factory Admin is provisioned
+   with `python manage.py create_factory_admin`.
 2. The wholesaler submits an order in boxes. The API looks up active products
    and calculates all prices, discounts, and totals itself.
 3. Admin approval reserves inventory. Credit orders additionally require an
@@ -198,16 +277,28 @@ Run from `backend/` with the virtual environment active:
 ```powershell
 python manage.py check
 python manage.py makemigrations --check
+python manage.py showmigrations
 python manage.py test
 ```
 
-The tests use Django's temporary test database and do not require a separate
-SQLite database setup.
+With the default PostgreSQL configuration, Django's test runner creates and
+removes a separate temporary database named `test_groomix_db`; the configured
+role needs permission to create test databases. Confirm the engine before
+testing with:
+
+```powershell
+python manage.py shell -c "from django.db import connection; print(connection.vendor, connection.settings_dict['NAME'])"
+```
+
+Use the secure `DB_PASSWORD` prompt above in the same terminal before running
+the commands. To run tests on SQLite intentionally, set
+`DATABASE_ENGINE=django.db.backends.sqlite3`; the printed vendor must then be
+`sqlite`.
 
 ## Scope and limitations
 
-- SQLite is for development/testing only. PostgreSQL configuration and
-  deployment hardening are deferred.
+- SQLite is supported as an explicit local-only option. Production deployment
+  hardening is deferred.
 - Payment recording and verification are manual workflows, not payment
   processing. Refunds are recorded as pending manual refunds; no provider
   actually transfers money.

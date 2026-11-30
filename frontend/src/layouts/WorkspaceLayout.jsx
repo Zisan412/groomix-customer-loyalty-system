@@ -30,6 +30,10 @@ export default function WorkspaceLayout() {
 
   const linkTo = (id) => `/${role}/${id}`;
   const isCurrent = (id) => location.pathname === linkTo(id) || (id === 'products' && location.pathname.endsWith('/products'));
+  const handleSignOut = async () => {
+    await signOut();
+    navigate('/login', { replace: true });
+  };
   const sidebar = <aside className={`sidebar ${mobileOpen ? 'sidebar-open' : ''}`}>
     <div className="sidebar-brand"><NavLink to={linkTo('overview')} className="brand"><span className="brand-mark"><Leaf size={18} /></span>groomix</NavLink><button className="mobile-close icon-button" onClick={() => setMobileOpen(false)} aria-label="Close menu"><X size={19} /></button></div>
     <div className="workspace-select"><span className="workspace-logo">G</span><span><strong>Groomix Wholesale</strong><small>{title} workspace</small></span><ChevronDown size={15} /></div>
@@ -38,7 +42,7 @@ export default function WorkspaceLayout() {
         <Icon size={17} strokeWidth={1.8} /><span>{label}</span>{id === 'cart' && cart.length > 0 && <b className="nav-count">{cart.length}</b>}
       </NavLink>)}</div>)}</nav>
     <div className="sidebar-bottom"><div className="help-card"><span className="help-dot" /><strong>Need a hand?</strong><p>Our partner team is here to help.</p><button onClick={() => window.alert('Demo support: hello@groomix.example')}>Contact support <span>↗</span></button></div>
-      <button className="signout-link" onClick={() => { signOut(); navigate('/login'); }}><LogOut size={16} />Sign out of demo</button></div>
+      <button className="signout-link" onClick={handleSignOut}><LogOut size={16} />Sign out</button></div>
   </aside>;
 
   return <div className="app-shell">
@@ -49,7 +53,7 @@ export default function WorkspaceLayout() {
         <div className="breadcrumb"><span>Groomix</span><b>/</b><strong>{nav.flatMap((group) => group.items).find((item) => isCurrent(item.id))?.label || 'Workspace'}</strong></div>
         <div className="topbar-actions"><span className="demo-badge"><i /> DEMO MODE</span><button className="icon-button notification-button" aria-label="Notifications" onClick={() => window.alert('You’re all caught up in this demo.')}><Bell size={18} /><i /></button>
           <div className="topbar-divider" /><button className="profile-menu" onClick={() => setProfileOpen(!profileOpen)}><span className="profile-avatar">{initials}</span><span className="profile-text"><strong>{session?.name}</strong><small>{title}</small></span><ChevronDown size={14} /></button>
-          {profileOpen && <div className="profile-dropdown"><button onClick={() => { navigate(linkTo(role === 'admin' ? 'settings' : 'profile')); setProfileOpen(false); }}>Account settings</button><button onClick={() => { signOut(); navigate('/login'); }}>Sign out</button></div>}
+          {profileOpen && <div className="profile-dropdown"><button onClick={() => { navigate(linkTo(role === 'admin' ? 'settings' : 'profile')); setProfileOpen(false); }}>Account settings</button><button onClick={handleSignOut}>Sign out</button></div>}
         </div>
       </header>
       <main className="page-content"><Outlet /></main>

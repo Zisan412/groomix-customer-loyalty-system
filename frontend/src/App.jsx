@@ -1,4 +1,4 @@
-import { createContext, useContext, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { Navigate, Route, Routes, useNavigate, useParams } from 'react-router-dom';
 import AuthPage from './pages/auth/AuthPage.jsx';
 import WorkspaceLayout from './layouts/WorkspaceLayout.jsx';
@@ -6,9 +6,19 @@ import DashboardPage from './pages/DashboardPage.jsx';
 import CatalogPage from './pages/CatalogPage.jsx';
 import WorkspacePage from './pages/WorkspacePage.jsx';
 import { orders as initialOrders, products as initialProducts } from './data/demoData.js';
+import { authApi, subscribeToAuthExpiration } from './api/client.js';
 
 const AppContext = createContext(null);
 export const useDemo = () => useContext(AppContext);
+
+function toWorkspaceSession(user) {
+  if (!user) return null;
+  const role = user.role === 'ADMIN' ? 'admin' : 'wholesaler';
+  const name = role === 'admin'
+    ? [user.first_name, user.last_name].filter(Boolean).join(' ') || user.email
+    : user.business_name || [user.first_name, user.last_name].filter(Boolean).join(' ') || user.email;
+  return { ...user, role, name };
+}
 
 function ProtectedWorkspace() {
   const { session } = useDemo();
@@ -19,26 +29,101 @@ function ProtectedWorkspace() {
 }
 
 function AuthRoute({ mode }) {
-  const { signIn } = useDemo();
+  const {
+    session,
+    login,
+    register,
+    authNotice,
+    authStatus,
+    retrySession,
+    startPasswordReset,
+    verifyPasswordReset,
+    completePasswordReset,
+  } = useDemo();
   const navigate = useNavigate();
-  return <AuthPage mode={mode} onSignIn={(role) => { signIn(role); navigate(`/${role}/overview`); }} />;
+  if (session && mode !== 'forgot') {
+    return <Navigate to={`/${session.role}/overview`} replace />;
+  }
+  const onSignIn = async (credentials, remember) => {
+    const user = await login(credentials, remember);
+    navigate(`/${user.role}/overview`, { replace: true });
+  };
+  return <AuthPage
+    mode={mode}
+    onSignIn={onSignIn}
+    onRegister={register}
+    onStartPasswordReset={startPasswordReset}
+    onVerifyPasswordReset={verifyPasswordReset}
+    onCompletePasswordReset={completePasswordReset}
+    notice={mode === 'login' ? authNotice : ''}
+    onRetrySession={mode === 'login' && authStatus === 'error' ? retrySession : null}
+  />;
 }
 
 export default function App() {
-  const [session, setSession] = useState(() => {
-    try { return JSON.parse(localStorage.getItem('groomix-demo-session')); } catch { return null; }
-  });
+  const [user, setUser] = useState(null);
+  const [authStatus, setAuthStatus] = useState('loading');
+  const [authNotice, setAuthNotice] = useState('');
   const [products, setProducts] = useState(initialProducts);
   const [orders, setOrders] = useState(initialOrders);
   const [cart, setCart] = useState([]);
   const [pointsBalance, setPointsBalance] = useState(8450);
   const [toast, setToast] = useState('');
-  const signIn = (role) => {
-    const next = { role, name: role === 'admin' ? 'Rhea Kapoor' : 'Aarav Wellness Mart' };
-    setSession(next);
-    localStorage.setItem('groomix-demo-session', JSON.stringify(next));
+  const session = useMemo(() => toWorkspaceSession(user), [user]);
+
+  const retrySession = useCallback(async () => {
+    setAuthStatus('loading');
+    setAuthNotice('');
+    try {
+      const restoredUser = await authApi.restoreSession();
+      setUser(restoredUser);
+      setAuthStatus(restoredUser ? 'authenticated' : 'anonymous');
+    } catch (error) {
+      setUser(null);
+      setAuthStatus(error.status === 400 || error.status === 401 ? 'anonymous' : 'error');
+      setAuthNotice(error.message);
+    }
+  }, []);
+
+  useEffect(() => {
+    const unsubscribe = subscribeToAuthExpiration(() => {
+      setUser(null);
+      setAuthStatus('anonymous');
+      setAuthNotice('Your session has expired. Please sign in again.');
+    });
+    retrySession();
+    return unsubscribe;
+  }, [retrySession]);
+
+  const login = async (credentials, remember) => {
+    setAuthNotice('');
+    const authenticatedUser = await authApi.login(credentials, { remember });
+    setUser(authenticatedUser);
+    setAuthStatus('authenticated');
+    return toWorkspaceSession(authenticatedUser);
   };
-  const signOut = () => { setSession(null); localStorage.removeItem('groomix-demo-session'); setCart([]); };
+
+  const register = async (registration) => {
+    setAuthNotice('');
+    return authApi.register(registration);
+  };
+
+  const startPasswordReset = (email) => authApi.startPasswordReset(email);
+  const verifyPasswordReset = (challengeId, answer) => authApi.verifyPasswordReset(challengeId, answer);
+  const completePasswordReset = (resetToken, newPassword) => authApi.completePasswordReset(resetToken, newPassword);
+
+  const signOut = async () => {
+    setUser(null);
+    setAuthStatus('anonymous');
+    setCart([]);
+    try {
+      await authApi.logout();
+      setAuthNotice('');
+    } catch (error) {
+      setAuthNotice(`You were signed out on this device, but logout could not be fully confirmed. ${error.message}`);
+    }
+  };
+
   const notify = (message) => { setToast(message); window.setTimeout(() => setToast(''), 2800); };
   const addToCart = (product, quantity = 1) => {
     setCart((items) => {
@@ -72,7 +157,35 @@ export default function App() {
       setPointsBalance((balance) => balance + order.pointsUsed);
     }
   };
-  const value = useMemo(() => ({ session, signIn, signOut, products, updateProduct, orders, updateOrderStatus, cart, setCart, addToCart, placeOrder, pointsBalance, setPointsBalance, notify }), [session, products, orders, cart, pointsBalance]);
+
+  if (authStatus === 'loading') {
+    return <main className="auth-loading" role="status">Checking your Groomix session…</main>;
+  }
+
+  const value = {
+    session,
+    login,
+    register,
+    startPasswordReset,
+    verifyPasswordReset,
+    completePasswordReset,
+    signOut,
+    authStatus,
+    authNotice,
+    retrySession,
+    products,
+    updateProduct,
+    orders,
+    updateOrderStatus,
+    cart,
+    setCart,
+    addToCart,
+    placeOrder,
+    pointsBalance,
+    setPointsBalance,
+    notify,
+  };
+
   return (
     <AppContext.Provider value={value}>
       <Routes>

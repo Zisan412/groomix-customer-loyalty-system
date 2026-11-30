@@ -36,21 +36,23 @@ class PaymentViewSet(viewsets.ModelViewSet):
         return [IsWholesalerOrAdmin()]
 
     def perform_create(self, serializer):
-        order = serializer.validated_data["order"]
-        if order.wholesaler_id != self.request.user.id:
-            raise ValidationError({"order": "You can only submit payment for your own orders."})
-        if order.status in {Order.Status.PENDING, Order.Status.CANCELLED}:
-            raise ValidationError({"order": "Payment can only be recorded for an approved order."})
-        amount = serializer.validated_data["amount"]
-        remaining = max(order.total - order.paid_amount, Decimal("0.00"))
-        pending = sum(
-            Payment.objects.filter(order=order, kind=Payment.Kind.PAYMENT, status=Payment.Status.PENDING)
-            .values_list("amount", flat=True),
-            Decimal("0.00"),
-        )
-        if amount + pending > remaining:
-            raise ValidationError({"amount": "Submitted payments cannot exceed the remaining order balance."})
-        serializer.save(submitted_by=self.request.user, kind=Payment.Kind.PAYMENT)
+        with transaction.atomic():
+            submitted_order = serializer.validated_data["order"]
+            order = Order.objects.select_for_update().get(pk=submitted_order.pk)
+            if order.wholesaler_id != self.request.user.id:
+                raise ValidationError({"order": "You can only submit payment for your own orders."})
+            if order.status in {Order.Status.PENDING, Order.Status.CANCELLED}:
+                raise ValidationError({"order": "Payment can only be recorded for an approved order."})
+            amount = serializer.validated_data["amount"]
+            remaining = max(order.total - order.paid_amount, Decimal("0.00"))
+            pending = sum(
+                Payment.objects.filter(order=order, kind=Payment.Kind.PAYMENT, status=Payment.Status.PENDING)
+                .values_list("amount", flat=True),
+                Decimal("0.00"),
+            )
+            if amount + pending > remaining:
+                raise ValidationError({"amount": "Submitted payments cannot exceed the remaining order balance."})
+            serializer.save(submitted_by=self.request.user, kind=Payment.Kind.PAYMENT)
 
     @action(detail=True, methods=["post"], permission_classes=[IsFactoryAdmin])
     def verify(self, request, pk=None):

@@ -42,6 +42,22 @@ class PaymentApiTests(APITestCase):
         self.order.refresh_from_db()
         self.assertEqual(str(self.order.paid_amount), "0.00")
 
+    def test_pending_payments_cannot_exceed_remaining_order_balance(self):
+        self.client.force_authenticate(self.wholesaler)
+        first = self.client.post(
+            "/api/payments/",
+            {"order": self.order.pk, "amount": "60.00", "method": "UPI"},
+            format="json",
+        )
+        second = self.client.post(
+            "/api/payments/",
+            {"order": self.order.pk, "amount": "50.00", "method": "UPI"},
+            format="json",
+        )
+        self.assertEqual(first.status_code, 201)
+        self.assertEqual(second.status_code, 400)
+        self.assertEqual(Payment.objects.filter(order=self.order).count(), 1)
+
     def test_wholesaler_cannot_verify_payment_and_admin_verification_updates_due(self):
         payment = Payment.objects.create(
             order=self.order, submitted_by=self.wholesaler, amount="40.00", method="UPI"

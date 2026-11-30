@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ArrowDownToLine, ArrowRight, Banknote, Box, Check, ChevronRight, CircleDollarSign,
   ClipboardList, CreditCard, Download, Gift, MapPin, Package, Plus, Send, Settings2,
@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { Link, useParams } from 'react-router-dom';
 import { useDemo } from '../App.jsx';
+import { authApi } from '../api/client.js';
 import { Button, DataTable, Modal, PageHeader, SearchBox, StatusPill } from '../components/UI.jsx';
 import { categories, payments, returns, rewardItems, wholesalers } from '../data/demoData.js';
 
@@ -288,10 +289,79 @@ function ReportsPage() {
   </SectionFrame>;
 }
 
+function SecurityQuestionSettings() {
+  const [questions, setQuestions] = useState([]);
+  const [question, setQuestion] = useState('');
+  const [answer, setAnswer] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [message, setMessage] = useState('');
+  const [messageType, setMessageType] = useState('success');
+  const [reload, setReload] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    authApi.getSecurityQuestion()
+      .then((result) => {
+        if (!active) return;
+        setQuestions(result.questions);
+        setQuestion(result.question || result.questions[0]?.value || '');
+      })
+      .catch((error) => {
+        if (!active) return;
+        setMessage(error.message);
+        setMessageType('error');
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => { active = false; };
+  }, [reload]);
+
+  const submit = async (event) => {
+    event.preventDefault();
+    setSubmitting(true);
+    setMessage('');
+    try {
+      await authApi.setSecurityQuestion(question, answer);
+      setAnswer('');
+      setMessage('Your security question has been saved.');
+      setMessageType('success');
+    } catch (error) {
+      setMessage(error.message);
+      setMessageType('error');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return <Panel
+    title="Account recovery"
+    eyebrow="SECURITY QUESTION"
+    action={!loading && questions.length === 0
+      ? <Button type="button" variant="secondary" onClick={() => setReload((value) => value + 1)}>Retry</Button>
+      : null}
+  >
+    {loading
+      ? <p className="page-description" role="status">Loading security settings…</p>
+      : questions.length === 0
+        ? <p className="inline-message inline-message-error" role="alert">{message || 'Security settings are unavailable.'}</p>
+        : <form className="form-grid" onSubmit={submit}>
+          <label className="field-span">Security question<select required value={question} onChange={(event) => setQuestion(event.target.value)}>{questions.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label>
+          <label className="field-span">Answer<input type="password" autoComplete="off" required minLength={3} maxLength={128} value={answer} onChange={(event) => setAnswer(event.target.value)} placeholder="Enter your answer" /></label>
+          <p className="field-span page-description">Your answer is stored as a one-way hash and is never shown again.</p>
+          {message && <p className={`field-span inline-message ${messageType === 'error' ? 'inline-message-error' : ''}`} role={messageType === 'error' ? 'alert' : 'status'}>{message}</p>}
+          <div className="field-span form-actions"><Button type="submit" disabled={submitting}>{submitting ? 'Saving…' : 'Save security question'}</Button></div>
+        </form>}
+  </Panel>;
+}
+
 function ProfilePage({ admin }) {
   const { session, notify } = useDemo();
   return <SectionFrame eyebrow="ACCOUNT PREFERENCES" title={admin ? 'Settings' : 'Business profile'} description={admin ? 'Manage your profile and basic business preferences.' : 'Keep your contact and business information up to date.'}>
     <div className="profile-layout"><div className="profile-main"><Panel title="Business details" eyebrow="YOUR ORGANIZATION"><form className="form-grid" onSubmit={(e) => { e.preventDefault(); notify('Profile saved in demo'); }}><label>Business name<input defaultValue={admin ? 'Groomix Personal Care Pvt. Ltd.' : 'Aarav Wellness Mart'} /></label><label>Business type<select defaultValue="Wholesale / Retail"><option>Wholesale / Retail</option><option>Retail</option><option>Distributor</option></select></label><label>GSTIN (optional)<input defaultValue={admin ? '27AABCG1234A1Z5' : '27AAXXX1234A1Z2'} /></label><label>Contact email<input type="email" defaultValue={admin ? 'hello@groomix.example' : 'aarav@wellnessmart.example'} /></label><label>Contact phone<input type="tel" defaultValue="+91 98765 43210" /></label><label>Contact person<input defaultValue={session?.name} /></label><label className="field-span">Business address<textarea rows="3" defaultValue={admin ? 'Groomix House, Andheri East, Mumbai, Maharashtra 400069' : '12 Market Road, Koregaon Park, Pune, Maharashtra 411001'} /></label><div className="field-span form-actions"><Button type="submit">Save changes</Button></div></form></Panel>
+      <SecurityQuestionSettings />
       {admin && <Panel title="Business preferences" eyebrow="REGIONAL SETTINGS"><form className="form-grid" onSubmit={(e) => { e.preventDefault(); notify('Business preferences saved in demo'); }}><label>Business currency<select defaultValue="INR (₹)"><option>INR (₹)</option></select></label><label>Time zone<select defaultValue="Asia/Kolkata"><option>Asia/Kolkata (IST)</option></select></label><label>Default payment terms<select defaultValue="30 days"><option>Advance payment</option><option>15 days</option><option>30 days</option><option>45 days</option></select></label><div className="field-span form-actions"><Button type="submit" variant="secondary"><Settings2 size={15} /> Save preferences</Button></div></form></Panel>}</div>
       <aside className="profile-aside"><div className="profile-card"><span className="profile-avatar profile-avatar-xl">{admin ? 'RK' : 'AW'}</span><h3>{session?.name}</h3><p>{admin ? 'Factory Admin' : 'Verified wholesale partner'}</p><span className="profile-verified"><ShieldCheck size={14} /> {admin ? 'Administrator' : 'Business profile active'}</span></div><div className="aside-note"><MapPin size={17} /><p><strong>Business location</strong><br />{admin ? 'Mumbai, Maharashtra' : 'Pune, Maharashtra'}</p></div><div className="aside-note"><ShieldCheck size={17} /><p><strong>Demo workspace</strong><br />Changes stay in this browser session.</p></div></aside></div>
   </SectionFrame>;

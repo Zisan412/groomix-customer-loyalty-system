@@ -193,6 +193,9 @@ h1, h2, h3, p { margin-top: 0; }
 .auth-switch { margin: 21px 0 0; color: #87938b; text-align: center; font-size: 10px; }
 .demo-note { margin: 27px 0 0; padding-top: 17px; border-top: 1px solid #edf0ed; color: #a4ada6; text-align: center; font-size: 9px; }
 .inline-message { margin: 0; padding: 10px; color: #477352; border-radius: 6px; background: #edf5ef; font-size: 10px; line-height: 1.5; }
+.inline-message-error { color: #9c443a; background: #fff0ed; }
+.auth-retry { margin: -12px 0 14px; }
+.auth-loading { min-height: 100dvh; display: grid; place-items: center; padding: 24px; color: #57665d; background: #f7f8f5; font-size: 13px; }
 .back-link { display: flex; justify-content: center; align-items: center; gap: 6px; margin-top: 20px; color: #678073; font-size: 10px; }
 
 /* Catalogue and tables */
