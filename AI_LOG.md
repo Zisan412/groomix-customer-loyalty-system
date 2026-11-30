@@ -96,8 +96,7 @@ commit identifies its authoring account, not who wrote each line.
   ignored local `.env` value, so AI authorship of that value is not confirmed.
   No registration request was sent and no account was created.
 
-### 8. Non-JSON HTTP error handling — confirmed AI mistake #2 —
-Date not confirmed
+### 8. Non-JSON HTTP error handling — confirmed AI mistake #2 
 
 - **User decided:** Fix the misleading registration error while preserving
   backend validation messages and not reporting success without backend
@@ -114,7 +113,7 @@ Date not confirmed
   available evidence does not establish that the two issues had the same
   cause.
 
-### 9. Factory Admin and security-question recovery — Date not confirmed
+### 9. Factory Admin and security-question recovery —2026-11-30
 
 - **User decided:** Provision the Factory Admin securely; use security
   questions, not email OTP, for password reset; hash normalized answers;
